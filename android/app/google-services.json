@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "968578308689",
+    "project_id": "kandit-32400",
+    "storage_bucket": "kandit-32400.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:968578308689:android:84ce53a5339e29c118f670",
+        "android_client_info": {
+          "package_name": "com.example.kandit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwtn6XtP8bvOrOqPpPyPmNbkIMl-rlwfM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
