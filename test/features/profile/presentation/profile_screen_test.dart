@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:kandit/app/app.dart';
+import 'package:kandit/core/services/image_picker_service.dart';
 import 'package:kandit/features/auth/domain/entities/app_user.dart';
 import 'package:kandit/features/auth/domain/repositories/auth_repository.dart';
 import 'package:kandit/features/auth/presentation/providers/auth_providers.dart';
@@ -12,6 +14,7 @@ import 'package:kandit/features/home/presentation/providers/home_providers.dart'
 import 'package:kandit/features/items/presentation/providers/items_providers.dart';
 import 'package:kandit/features/profile/presentation/edit_profile_screen.dart';
 import 'package:kandit/features/profile/presentation/profile_screen.dart';
+import 'package:kandit/features/profile/presentation/widgets/profile_avatar.dart';
 import 'package:kandit/features/support/presentation/providers/support_providers.dart';
 
 import '../../../helpers/fake_auth_repositories.dart';
@@ -29,6 +32,8 @@ class _TrackingAuthRepository implements AuthRepository {
   String? savedName;
   String? savedEmail;
   String? savedPhone;
+  Uint8List? savedPhotoBytes;
+  bool savedRemovePhoto = false;
 
   @override
   AppUser? get currentUser => _user;
@@ -52,12 +57,25 @@ class _TrackingAuthRepository implements AuthRepository {
     savedName = displayName;
     savedEmail = email;
     savedPhone = phoneNumber;
-    _user = _user.copyWith(
-      displayName: displayName.trim(),
+    savedPhotoBytes = photoBytes;
+    savedRemovePhoto = removePhoto;
+    final nextPhotoUrl = removePhoto
+        ? null
+        : (photoBytes != null && photoBytes.isNotEmpty)
+            ? 'https://rhscgkrlhfrceukhnbih.supabase.co/storage/v1/object/public/profile-photos/user-1/avatar.png'
+            : _user.photoUrl;
+    _user = AppUser(
+      uid: _user.uid,
       email: (email != null && email.trim().isNotEmpty)
           ? email.trim()
           : _user.email,
+      displayName: displayName.trim(),
       phoneNumber: (phoneNumber ?? '').trim(),
+      photoUrl: nextPhotoUrl,
+      role: _user.role,
+      isEmailVerified: _user.isEmailVerified,
+      createdAt: _user.createdAt,
+      updatedAt: _user.updatedAt,
     );
     _controller.add(_user);
     return _user;
@@ -92,6 +110,15 @@ class _TrackingAuthRepository implements AuthRepository {
   void dispose() => _controller.close();
 }
 
+class _FakeImagePickerService extends ImagePickerService {
+  _FakeImagePickerService(this.nextImage);
+
+  final PickedImageData? nextImage;
+
+  @override
+  Future<PickedImageData?> pickImage(ImageSource source) async => nextImage;
+}
+
 const _user = AppUser(
   uid: 'user-1',
   email: 'mahbubi@example.com',
@@ -99,7 +126,10 @@ const _user = AppUser(
   phoneNumber: '9188200886',
 );
 
-Future<_TrackingAuthRepository> _pumpAtProfile(WidgetTester tester) async {
+Future<_TrackingAuthRepository> _pumpAtProfile(
+  WidgetTester tester, {
+  PickedImageData? pickedImage,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
@@ -122,6 +152,10 @@ Future<_TrackingAuthRepository> _pumpAtProfile(WidgetTester tester) async {
         homeRepositoryProvider.overrideWithValue(homeRepo),
         itemsRepositoryProvider.overrideWithValue(itemsRepo),
         supportRepositoryProvider.overrideWithValue(supportRepo),
+        if (pickedImage != null)
+          imagePickerServiceProvider.overrideWithValue(
+            _FakeImagePickerService(pickedImage),
+          ),
       ],
       child: const KanditApp(),
     ),
@@ -227,4 +261,63 @@ void main() {
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(find.byType(EditProfileScreen), findsOneWidget);
   });
+
+  testWidgets(
+    'uploading and removing a profile photo refreshes ProfileScreen avatar URL',
+    (tester) async {
+      final samplePng = Uint8List.fromList([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, //
+        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+        0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+        0x42, 0x60, 0x82,
+      ]);
+      final repository = await _pumpAtProfile(
+        tester,
+        pickedImage: PickedImageData(bytes: samplePng, fileName: 'avatar.png'),
+      );
+
+      ProfileAvatar profileAvatar() =>
+          tester.widget<ProfileAvatar>(find.byType(ProfileAvatar));
+      expect(profileAvatar().photoUrl, isNull);
+
+      await tester.tap(find.text('Mahbubi'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Change photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(repository.savedPhotoBytes, samplePng);
+      expect(repository.savedRemovePhoto, isFalse);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(
+        profileAvatar().photoUrl,
+        'https://rhscgkrlhfrceukhnbih.supabase.co/storage/v1/object/public/profile-photos/user-1/avatar.png',
+      );
+
+      await tester.tap(find.text('Mahbubi'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Change photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove photo'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(repository.savedRemovePhoto, isTrue);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(profileAvatar().photoUrl, isNull);
+    },
+  );
 }

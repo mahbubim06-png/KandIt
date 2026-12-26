@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart'
     show GoogleSignInException, GoogleSignInExceptionCode;
+import 'package:http/http.dart' show ClientException;
 import 'package:kandit/core/error/error_mapper.dart';
 import 'package:kandit/core/error/failure.dart';
 
@@ -60,12 +61,17 @@ void main() {
       expect(failure, isA<NetworkFailure>());
     });
 
-    test('maps socket errors and timeouts to NetworkFailure', () {
+    test('maps socket errors, client exceptions, and timeouts to NetworkFailure',
+        () {
       expect(
         mapToFailure(const SocketException('offline')),
         isA<NetworkFailure>(),
       );
       expect(mapToFailure(TimeoutException('slow')), isA<NetworkFailure>());
+      expect(
+        mapToFailure(ClientException('connection reset')),
+        isA<NetworkFailure>(),
+      );
     });
 
     test('maps anything else to UnknownFailure and keeps the cause', () {

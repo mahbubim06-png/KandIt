@@ -5,19 +5,23 @@ import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException;
 import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:google_sign_in/google_sign_in.dart'
     show GoogleSignInException, GoogleSignInExceptionCode;
+import 'package:http/http.dart' show ClientException;
 
 import 'failure.dart';
 
-/// Converts any error thrown while talking to Firebase into a [Failure].
+/// Converts any error thrown while talking to Firebase or remote HTTP services
+/// into a [Failure].
 ///
-/// Used by repository implementations in the data layer, so Firebase types
-/// never reach the domain or presentation layers.
+/// Used by repository implementations in the data layer, so Firebase or HTTP
+/// types never reach the domain or presentation layers.
 Failure mapToFailure(Object error) {
   if (error is Failure) return error;
   if (error is GoogleSignInException) return _fromGoogleSignIn(error);
   if (error is FirebaseAuthException) return _fromAuth(error);
   if (error is FirebaseException) return _fromFirebase(error);
-  if (error is SocketException || error is TimeoutException) {
+  if (error is SocketException ||
+      error is TimeoutException ||
+      error is ClientException) {
     return NetworkFailure(
       'No internet connection. Please try again.',
       cause: error,

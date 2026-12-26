@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kandit/core/providers/firebase_providers.dart';
 import 'package:kandit/features/auth/data/datasources/firebase_auth_datasource.dart';
+import 'package:kandit/features/auth/data/datasources/profile_photo_remote_datasource.dart';
 import 'package:kandit/features/auth/data/datasources/user_firestore_datasource.dart';
 import 'package:kandit/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:kandit/features/auth/data/repositories/onboarding_repository_impl.dart';
@@ -37,7 +38,7 @@ List<Override> buildAppOverrides(SharedPreferences preferences) {
           googleSignIn: ref.watch(googleSignInProvider),
         ),
         userDataSource: UserFirestoreDataSource(ref.watch(firestoreProvider)),
-        storage: ref.watch(firebaseStorageProvider),
+        profilePhotoDataSource: ProfilePhotoRemoteDataSource(),
       );
       ref.onDispose(repo.dispose);
       return repo;

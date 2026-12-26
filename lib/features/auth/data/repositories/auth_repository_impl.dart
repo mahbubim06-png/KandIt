@@ -2,33 +2,35 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuthException, User;
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:kandit/core/error/error_mapper.dart';
 
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/firebase_auth_datasource.dart';
+import '../datasources/profile_photo_remote_datasource.dart';
 import '../datasources/user_firestore_datasource.dart';
 import '../models/app_user_model.dart';
 
 /// [AuthRepository] backed by Firebase Authentication, Cloud Firestore, and
-/// Firebase Storage (for user avatar uploads).
+/// the Supabase `upload-profile-photo` Edge Function (for avatar storage).
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     required FirebaseAuthDataSource authDataSource,
     required UserFirestoreDataSource userDataSource,
-    FirebaseStorage? storage,
+    ProfilePhotoRemoteDataSource? profilePhotoDataSource,
   })  : _authDataSource = authDataSource,
         _userDataSource = userDataSource,
-        _storage = storage;
+        _profilePhotoDataSource =
+            profilePhotoDataSource ?? ProfilePhotoRemoteDataSource();
 
   final FirebaseAuthDataSource _authDataSource;
   final UserFirestoreDataSource _userDataSource;
-  final FirebaseStorage? _storage;
+  final ProfilePhotoRemoteDataSource _profilePhotoDataSource;
   final StreamController<AppUser?> _profileUpdates =
       StreamController<AppUser?>.broadcast();
 
   void dispose() {
+    _profilePhotoDataSource.dispose();
     _profileUpdates.close();
   }
 
@@ -146,19 +148,27 @@ class AuthRepositoryImpl implements AuthRepository {
         );
       }
 
+      final hasNewPhoto =
+          !removePhoto && photoBytes != null && photoBytes.isNotEmpty;
       String? uploadedPhotoUrl;
-      if (!removePhoto &&
-          photoBytes != null &&
-          photoBytes.isNotEmpty &&
-          _storage != null) {
-        final lower = (photoFileName ?? '').toLowerCase();
-        final contentType = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
-        final ext = contentType == 'image/png' ? 'png' : 'jpg';
-        final ref = _storage.ref().child(
-              'avatars/${current.uid}/avatar_${DateTime.now().millisecondsSinceEpoch}.$ext',
-            );
-        await ref.putData(photoBytes, SettableMetadata(contentType: contentType));
-        uploadedPhotoUrl = await ref.getDownloadURL();
+      if (hasNewPhoto || removePhoto) {
+        final idToken = await current.getIdToken();
+        if (idToken == null || idToken.trim().isEmpty) {
+          throw FirebaseAuthException(
+            code: 'requires-recent-login',
+            message: 'Please sign in again to update your profile photo.',
+          );
+        }
+
+        if (removePhoto) {
+          await _profilePhotoDataSource.deletePhoto(firebaseIdToken: idToken);
+        } else if (photoBytes != null && photoBytes.isNotEmpty) {
+          uploadedPhotoUrl = await _profilePhotoDataSource.uploadPhoto(
+            firebaseIdToken: idToken,
+            bytes: photoBytes,
+            fileName: photoFileName,
+          );
+        }
       }
 
       final updatedFirebaseUser = await _authDataSource.updateProfile(

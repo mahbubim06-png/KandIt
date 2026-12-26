@@ -1,0 +1,6 @@
+project_id = "rhscgkrlhfrceukhnbih"
+
+[functions.upload-profile-photo]
+# Firebase ID tokens are verified cryptographically inside the function against
+# Google's public JWKS keys for Firebase project `kandit-32400`.
+verify_jwt = false
