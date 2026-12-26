@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>968578308689-210vdveta04uae5ca7qkkipnsc035n7l.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.968578308689-210vdveta04uae5ca7qkkipnsc035n7l</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>968578308689-ej98gbtvu1rdq05ch9tigng4jm3ijilh.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyDaiimeeZBpn7ubH1v3jFRFmOOWd2MRQu0</string>
+	<key>GCM_SENDER_ID</key>
+	<string>968578308689</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.example.kandit</string>
+	<key>PROJECT_ID</key>
+	<string>kandit-32400</string>
+	<key>STORAGE_BUCKET</key>
+	<string>kandit-32400.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:968578308689:ios:d9745772825b703d18f670</string>
+</dict>
+</plist>

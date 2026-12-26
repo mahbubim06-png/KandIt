@@ -12,7 +12,20 @@
           "package_name": "com.example.kandit"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "968578308689-ej98gbtvu1rdq05ch9tigng4jm3ijilh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.kandit",
+            "certificate_hash": "8074856a6f5adbde1a421654e7fc93b2bde1c5b6"
+          }
+        },
+        {
+          "client_id": "968578308689-j00ioenaqis20m5s8ij7vke95fglb7b1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCwtn6XtP8bvOrOqPpPyPmNbkIMl-rlwfM"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "968578308689-j00ioenaqis20m5s8ij7vke95fglb7b1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "968578308689-210vdveta04uae5ca7qkkipnsc035n7l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.kandit"
+              }
+            }
+          ]
         }
       }
     }

@@ -24,6 +24,11 @@ final class AuthFailure extends Failure {
   const AuthFailure(super.message, {super.cause});
 }
 
+/// Interactive sign-in (such as Google Sign-In) was cancelled by the user.
+final class AuthCancelledFailure extends Failure {
+  const AuthCancelledFailure(super.message, {super.cause});
+}
+
 /// No connection, timeouts, or the backend being unreachable.
 final class NetworkFailure extends Failure {
   const NetworkFailure(super.message, {super.cause});

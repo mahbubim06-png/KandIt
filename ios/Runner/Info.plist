@@ -45,5 +45,22 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>KandIt uses your location only when you report a lost or found item or search for nearby items.</string>
+	<key>GIDClientID</key>
+	<string>968578308689-210vdveta04uae5ca7qkkipnsc035n7l.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>968578308689-j00ioenaqis20m5s8ij7vke95fglb7b1.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.968578308689-210vdveta04uae5ca7qkkipnsc035n7l</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

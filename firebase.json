@@ -1,1 +1,39 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"kandit-32400","appId":"1:968578308689:android:84ce53a5339e29c118f670","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"kandit-32400","configurations":{"android":"1:968578308689:android:84ce53a5339e29c118f670","ios":"1:968578308689:ios:d9745772825b703d18f670","macos":"1:968578308689:ios:d9745772825b703d18f670","web":"1:968578308689:web:4def5a62b521599a18f670","windows":"1:968578308689:web:0036cf06603dec6d18f670"}}}}}}
+{
+  "firestore": {
+    "rules": "firebase/firestore.rules"
+  },
+  "storage": {
+    "rules": "firebase/storage.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "kandit-32400",
+          "appId": "1:968578308689:android:84ce53a5339e29c118f670",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "kandit-32400",
+          "appId": "1:968578308689:ios:d9745772825b703d18f670",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "kandit-32400",
+          "configurations": {
+            "android": "1:968578308689:android:84ce53a5339e29c118f670",
+            "ios": "1:968578308689:ios:d9745772825b703d18f670",
+            "macos": "1:968578308689:ios:d9745772825b703d18f670",
+            "web": "1:968578308689:web:4def5a62b521599a18f670",
+            "windows": "1:968578308689:web:0036cf06603dec6d18f670"
+          }
+        }
+      }
+    }
+  }
+}

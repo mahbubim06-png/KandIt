@@ -1,0 +1,466 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, immutable, == userId)
+    //   - email: string (required, immutable, valid email, <= 254 chars)
+    //   - displayName: string (required, 1..100 chars)
+    //   - phoneNumber: string (optional, <= 30 chars)
+    //   - photoUrl: string (optional, <= 500 chars, valid http/https URL)
+    //   - role: string (required, immutable, must be 'user')
+    //   - isEmailVerified: bool (optional)
+    //   - createdAt: timestamp (optional/required on create, immutable)
+    //   - updatedAt: timestamp (optional/required on update)
+    //
+    // Collection: items
+    // Document ID: {itemId}
+    // Fields:
+    //   - title: string (required, 1..120 chars)
+    //   - titleLower: string (optional, 1..120 chars, immutable on update)
+    //   - type: string (required, immutable, 'lost' | 'found')
+    //   - category: string (required, 'Bags' | 'Keys' | 'Phones' | 'IDs' | 'More')
+    //   - location: string (required, 1..160 chars)
+    //   - description: string (required, <= 1000 chars)
+    //   - currentLocation: string (optional, <= 160 chars)
+    //   - latitude: number (optional, -90..90, must appear with longitude)
+    //   - longitude: number (optional, -180..180, must appear with latitude)
+    //   - locationSource: string (optional, 'gps' | 'manual')
+    //   - eventDate: timestamp (optional, immutable on update)
+    //   - imageUrl: string (optional, <= 1000 chars, valid http/https URL, immutable)
+    //   - imageLabels: list (optional, <= 20 items, immutable)
+    //   - keywords: list (optional, <= 30 items, immutable)
+    //   - status: string (required, 'active' on create; 'active'|'claimed'|'resolved')
+    //   - reporterId: string (required, immutable, == request.auth.uid on create)
+    //   - reporterName: string (optional, 1..100 chars, immutable)
+    //   - reporterEmail: string (optional, <= 254 chars, immutable)
+    //   - claimCount: int (required, 0 on create, 0..1000, +1 on non-owner claim)
+    //   - createdAt: timestamp (optional, immutable)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: claims
+    // Document ID: {claimId}
+    // Fields:
+    //   - itemId: string (required, immutable, 1..128 chars, references items/{itemId})
+    //   - itemTitle: string (optional, immutable, 1..120 chars)
+    //   - itemOwnerId: string (required, immutable, 1..128 chars, == item.reporterId)
+    //   - claimantId: string (required, immutable, == request.auth.uid on create, != itemOwnerId)
+    //   - claimantName: string (optional, immutable, 1..100 chars)
+    //   - claimantEmail: string (optional, immutable, <= 254 chars)
+    //   - claimType: string (required, immutable, 'claimFoundItem' | 'reportFoundForLost')
+    //   - verificationNote: string (required, immutable, 1..1000 chars)
+    //   - contactInfo: string (optional, immutable, <= 200 chars)
+    //   - status: string (required, 'pending' on create; 'accepted' | 'declined' on update)
+    //   - createdAt: timestamp (optional, immutable)
+    //
+    // Collection: matches
+    // Document ID: {matchId}
+    // Fields:
+    //   - userId: string (required, immutable, 1..128 chars)
+    //   - sourceItemId: string (required, immutable, 1..128 chars)
+    //   - sourceItemTitle: string (optional, immutable, 1..120 chars)
+    //   - matchedItemId: string (required, immutable, 1..128 chars, != sourceItemId)
+    //   - matchedItemTitle: string (optional, immutable, 1..120 chars)
+    //   - matchedItemLocation: string (optional, immutable, 1..160 chars)
+    //   - matchedItemType: string (optional, immutable, 'lost' | 'found')
+    //   - matchedItemCategory: string (optional, immutable, 'Bags'|'Keys'|'Phones'|'IDs'|'More')
+    //   - matchedItemImageUrl: string (optional, immutable, <= 1000 chars, valid URL)
+    //   - confidencePercent: int (required, immutable, 0..100)
+    //   - subtitle: string (optional, immutable, 1..350 chars)
+    //   - dismissed: bool (required, false on create)
+    //   - createdAt: timestamp (optional, immutable)
+    //
+    // Collection: notifications
+    // Document ID: {notificationId}
+    // Fields:
+    //   - userId: string (required, immutable, 1..128 chars)
+    //   - title: string (required, immutable, 1..160 chars)
+    //   - body: string (required, immutable, <= 400 chars)
+    //   - type: string (required, immutable, 'match' | 'claim' | 'report')
+    //   - itemId: string (optional, immutable, 1..128 chars)
+    //   - read: bool (required, false on create, true on update)
+    //   - createdAt: timestamp (optional, immutable)
+    //
+    // Collection: feedback
+    // Document ID: {feedbackId}
+    // Fields:
+    //   - userId: string (required, immutable, == request.auth.uid on create, 1..128 chars)
+    //   - userName: string (optional, immutable, 1..100 chars)
+    //   - userEmail: string (optional, immutable, valid email, <= 254 chars)
+    //   - category: string (required, immutable, 'bug' | 'feature' | 'safety' | 'general')
+    //   - subject: string (required, immutable, 3..120 chars)
+    //   - message: string (required, immutable, 10..2000 chars)
+    //   - status: string (required, immutable, 'submitted')
+    //   - createdAt: timestamp (optional, immutable)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data, field, minLen, maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidCategory(category) {
+      return category in ['Bags', 'Keys', 'Phones', 'IDs', 'More'];
+    }
+
+    function isValidItemType(itemType) {
+      return itemType in ['lost', 'found'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return hasOnlyAllowedFields(data, [
+          'uid', 'email', 'displayName', 'phoneNumber', 'photoUrl',
+          'role', 'isEmailVerified', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, ['uid', 'email', 'displayName', 'role']) &&
+        data.uid is string && data.uid == userId &&
+        isValidEmail(data.email) &&
+        isValidString(data, 'displayName', 1, 100) &&
+        isValidOptionalString(data, 'phoneNumber', 0, 30) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() > 0 && data.photoUrl.size() <= 500 && isValidUrl(data.photoUrl))) &&
+        data.role == 'user' &&
+        (!('isEmailVerified' in data) || data.isEmailVerified is bool) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidItem(data) {
+      return hasOnlyAllowedFields(data, [
+          'title', 'titleLower', 'type', 'category', 'location', 'description',
+          'currentLocation', 'latitude', 'longitude', 'locationSource',
+          'eventDate', 'imageUrl', 'imageLabels', 'keywords',
+          'status', 'reporterId', 'reporterName', 'reporterEmail', 'claimCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'title', 'type', 'category', 'location', 'description',
+          'status', 'reporterId', 'claimCount'
+        ]) &&
+        isValidString(data, 'title', 1, 120) &&
+        isValidOptionalString(data, 'titleLower', 1, 120) &&
+        isValidItemType(data.type) &&
+        isValidCategory(data.category) &&
+        isValidString(data, 'location', 1, 160) &&
+        isValidString(data, 'description', 0, 1000) &&
+        isValidOptionalString(data, 'currentLocation', 0, 160) &&
+        (!('latitude' in data) && !('longitude' in data) ||
+          ('latitude' in data && 'longitude' in data &&
+           data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+           data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+        (!('locationSource' in data) || data.locationSource in ['gps', 'manual']) &&
+        (!('eventDate' in data) || data.eventDate is timestamp) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() > 0 && data.imageUrl.size() <= 1000 && isValidUrl(data.imageUrl))) &&
+        (!('imageLabels' in data) || (data.imageLabels is list && data.imageLabels.size() <= 20)) &&
+        (!('keywords' in data) || (data.keywords is list && data.keywords.size() <= 30)) &&
+        data.status in ['active', 'claimed', 'resolved'] &&
+        isValidString(data, 'reporterId', 1, 128) &&
+        isValidOptionalString(data, 'reporterName', 1, 100) &&
+        (!('reporterEmail' in data) || isValidEmail(data.reporterEmail)) &&
+        data.claimCount is int && data.claimCount >= 0 && data.claimCount <= 1000 &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidClaim(data) {
+      return hasOnlyAllowedFields(data, [
+          'itemId', 'itemTitle', 'itemOwnerId', 'claimantId', 'claimantName',
+          'claimantEmail', 'claimType', 'verificationNote', 'contactInfo',
+          'status', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'itemId', 'itemOwnerId', 'claimantId', 'claimType',
+          'verificationNote', 'status'
+        ]) &&
+        isValidString(data, 'itemId', 1, 128) &&
+        isValidOptionalString(data, 'itemTitle', 1, 120) &&
+        isValidString(data, 'itemOwnerId', 1, 128) &&
+        isValidString(data, 'claimantId', 1, 128) &&
+        data.claimantId != data.itemOwnerId &&
+        isValidOptionalString(data, 'claimantName', 1, 100) &&
+        (!('claimantEmail' in data) || isValidEmail(data.claimantEmail)) &&
+        data.claimType in ['claimFoundItem', 'reportFoundForLost'] &&
+        isValidString(data, 'verificationNote', 1, 1000) &&
+        isValidOptionalString(data, 'contactInfo', 0, 200) &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidMatch(data) {
+      return hasOnlyAllowedFields(data, [
+          'userId', 'sourceItemId', 'sourceItemTitle', 'matchedItemId',
+          'matchedItemTitle', 'matchedItemLocation', 'matchedItemType',
+          'matchedItemCategory', 'matchedItemImageUrl', 'confidencePercent',
+          'subtitle', 'dismissed', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'userId', 'sourceItemId', 'matchedItemId', 'confidencePercent', 'dismissed'
+        ]) &&
+        isValidString(data, 'userId', 1, 128) &&
+        isValidString(data, 'sourceItemId', 1, 128) &&
+        isValidOptionalString(data, 'sourceItemTitle', 1, 120) &&
+        isValidString(data, 'matchedItemId', 1, 128) &&
+        data.sourceItemId != data.matchedItemId &&
+        isValidOptionalString(data, 'matchedItemTitle', 1, 120) &&
+        isValidOptionalString(data, 'matchedItemLocation', 1, 160) &&
+        (!('matchedItemType' in data) || isValidItemType(data.matchedItemType)) &&
+        (!('matchedItemCategory' in data) || isValidCategory(data.matchedItemCategory)) &&
+        (!('matchedItemImageUrl' in data) || (data.matchedItemImageUrl is string && data.matchedItemImageUrl.size() > 0 && data.matchedItemImageUrl.size() <= 1000 && isValidUrl(data.matchedItemImageUrl))) &&
+        data.confidencePercent is int &&
+        data.confidencePercent >= 0 &&
+        data.confidencePercent <= 100 &&
+        isValidOptionalString(data, 'subtitle', 1, 350) &&
+        data.dismissed is bool &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields(data, [
+          'userId', 'title', 'body', 'type', 'itemId', 'read', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, ['userId', 'title', 'body', 'type', 'read']) &&
+        isValidString(data, 'userId', 1, 128) &&
+        isValidString(data, 'title', 1, 160) &&
+        isValidString(data, 'body', 0, 400) &&
+        data.type in ['match', 'claim', 'report'] &&
+        isValidOptionalString(data, 'itemId', 1, 128) &&
+        data.read is bool &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidFeedback(data) {
+      return hasOnlyAllowedFields(data, [
+          'userId', 'userName', 'userEmail', 'category',
+          'subject', 'message', 'status', 'createdAt'
+        ]) &&
+        hasRequiredFields(data, [
+          'userId', 'category', 'subject', 'message', 'status'
+        ]) &&
+        isValidString(data, 'userId', 1, 128) &&
+        isValidOptionalString(data, 'userName', 1, 100) &&
+        (!('userEmail' in data) || isValidEmail(data.userEmail)) &&
+        data.category in ['bug', 'feature', 'safety', 'general'] &&
+        isValidString(data, 'subject', 3, 120) &&
+        isValidString(data, 'message', 10, 2000) &&
+        data.status == 'submitted' &&
+        (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // PII (email, phoneNumber) is strictly private to the profile owner.
+      allow read: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, userId) &&
+        request.resource.data.role == 'user';
+
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidUser(request.resource.data, userId) &&
+        request.resource.data.role == resource.data.role &&
+        areImmutableFieldsUnchanged(['uid', 'email', 'role', 'createdAt']);
+
+      allow delete: if false;
+    }
+
+    match /items/{itemId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidItem(request.resource.data) &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.claimCount == 0;
+
+      allow update: if isAuthenticated() &&
+        isValidItem(request.resource.data) &&
+        (
+          // a) Reporter updating their own item metadata or lifecycle status
+          (
+            resource.data.reporterId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'title', 'category', 'location', 'description',
+              'currentLocation', 'latitude', 'longitude', 'locationSource',
+              'status', 'updatedAt'
+            ]) &&
+            request.resource.data.reporterId == resource.data.reporterId &&
+            request.resource.data.status in ['active', 'claimed', 'resolved']
+          ) ||
+          // b) Non-owner submitting a claim increments claimCount by 1 and marks 'claimed'
+          (
+            resource.data.reporterId != request.auth.uid &&
+            resource.data.status in ['active', 'claimed'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'claimCount', 'status', 'updatedAt'
+            ]) &&
+            resource.data.claimCount is int &&
+            request.resource.data.claimCount == resource.data.claimCount + 1 &&
+            request.resource.data.status == 'claimed'
+          )
+        );
+
+      allow delete: if isAuthenticated() &&
+        resource.data.reporterId == request.auth.uid;
+    }
+
+    match /claims/{claimId} {
+      allow read: if isAuthenticated() && (
+        resource.data.claimantId == request.auth.uid ||
+        resource.data.itemOwnerId == request.auth.uid
+      );
+
+      allow create: if isAuthenticated() &&
+        isValidClaim(request.resource.data) &&
+        request.resource.data.claimantId == request.auth.uid &&
+        request.resource.data.itemOwnerId != request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        exists(/databases/$(database)/documents/items/$(request.resource.data.itemId)) &&
+        get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.reporterId == request.resource.data.itemOwnerId;
+
+      allow update: if isAuthenticated() &&
+        resource.data.itemOwnerId == request.auth.uid &&
+        isValidClaim(request.resource.data) &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status in ['accepted', 'declined'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        areImmutableFieldsUnchanged([
+          'itemId', 'itemTitle', 'itemOwnerId', 'claimantId', 'claimantName',
+          'claimantEmail', 'claimType', 'verificationNote', 'contactInfo', 'createdAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /matches/{matchId} {
+      allow read: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidMatch(request.resource.data) &&
+        request.resource.data.dismissed == false &&
+        exists(/databases/$(database)/documents/items/$(request.resource.data.sourceItemId)) &&
+        exists(/databases/$(database)/documents/items/$(request.resource.data.matchedItemId)) &&
+        get(/databases/$(database)/documents/items/$(request.resource.data.sourceItemId)).data.reporterId == request.resource.data.userId &&
+        (
+          request.resource.data.userId == request.auth.uid ||
+          get(/databases/$(database)/documents/items/$(request.resource.data.matchedItemId)).data.reporterId == request.auth.uid
+        );
+
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        isValidMatch(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dismissed']);
+
+      allow delete: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        request.resource.data.read == false &&
+        (request.resource.data.type != 'report' || request.resource.data.userId == request.auth.uid) &&
+        (!('itemId' in request.resource.data) ||
+          exists(/databases/$(database)/documents/items/$(request.resource.data.itemId)));
+
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        isValidNotification(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+        request.resource.data.read == true;
+
+      allow delete: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+    }
+
+    match /feedback/{feedbackId} {
+      // Feedback contains user PII (userName, userEmail) and private support details.
+      allow read: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidFeedback(request.resource.data) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'submitted';
+
+      allow update: if false;
+
+      allow delete: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+    }
+
+    // Default deny-all fallback
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

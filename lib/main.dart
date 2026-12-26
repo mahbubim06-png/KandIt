@@ -1,9 +1,10 @@
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
+import 'app/di/app_providers.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -12,10 +13,12 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  final preferences = await SharedPreferences.getInstance();
 
   runApp(
-    const ProviderScope(
-      child: KanditApp(),
+    ProviderScope(
+      overrides: buildAppOverrides(preferences),
+      child: const KanditApp(),
     ),
   );
 }
